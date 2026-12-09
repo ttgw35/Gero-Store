@@ -45,6 +45,7 @@ input:focus,button:focus-visible{outline:3px solid var(--act);outline-offset:1px
 .add .btn{grid-column:1/-1}
 .tools{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
 .mut{color:var(--mut)}
+details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 0}
 .mny{position:relative}
 .mny::before{content:"$";position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mut);font-weight:700;pointer-events:none}
 .mny input{padding-left:28px}
@@ -89,12 +90,13 @@ input:focus,button:focus-visible{outline:3px solid var(--act);outline-offset:1px
 
 <section id="v2" hidden>
   <input id="q" placeholder="Buscar por nombre o código">
+  <details class="alt"><summary>Agregar producto sin código de barras</summary>
   <div class="add">
     <input id="ac" placeholder="Código (puede ser inventado, ej. HELADO1)">
     <input id="an" placeholder="Nombre">
     <div class="mny"><input id="ap" inputmode="numeric" placeholder="Precio en pesos"></div>
     <button class="btn" id="ab">Agregar producto</button>
-  </div>
+  </div></details>
   <div class="tools">
     <button class="btn ghost" id="ex">Descargar CSV</button>
     <button class="btn ghost" id="im">Cargar CSV</button>
@@ -125,11 +127,13 @@ function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeou
 function beep(ok){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=ok?880:260;g.gain.value=.08;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.12)}catch(e){}}
 function focusCode(){if(desk&&!pending)$('#code').focus()}
 
+const norm=c=>/^\d+$/.test(c)?c.replace(/^0+(?=\d)/,''):c.toUpperCase();
+function find(c){if(Object.prototype.hasOwnProperty.call(db,c))return c;const n=norm(c);return Object.keys(db).find(k=>norm(k)===n)||null}
 function show(code){
   code=String(code).trim();if(!code)return;
-  const p=db[code],r=$('#res');
+  const k=find(code),p=k&&db[k],r=$('#res');
   if(p){
-    pending=null;cur=code;beep(1);
+    pending=null;cur=k;beep(1);
     r.className='res ok';
     r.innerHTML=`<div class="n">${esc(p.n)}</div><div class="tag">${fmt(p.p)}</div><button class="btn plus" id="plus">+ Agregar a la cuenta</button><div class="c">${esc(code)}</div>`;
     focusCode();
@@ -160,7 +164,7 @@ async function startCam(){
     $('#camBox').hidden=false;
     const v=$('#vid');
     if('BarcodeDetector' in window){
-      const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']});
+      const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});
       stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
       v.srcObject=stream;await v.play();
       timer=setInterval(async()=>{try{const r=await det.detect(v);if(r.length)onCode(r[0].rawValue)}catch(e){}},250);
@@ -198,7 +202,7 @@ $('#list').onclick=e=>{const c=e.target.dataset.d;if(c&&confirm('¿Eliminar "'+d
 $('#ab').onclick=()=>{
   const c=$('#ac').value.trim(),n=$('#an').value.trim(),p=num($('#ap').value);
   if(!c||!n||!(p>0)){toast('Completa código, nombre y un precio mayor a 0');return}
-  db[c]={n,p};save();['#ac','#an','#ap'].forEach(s=>$(s).value='');renderList();renderChips();toast('Producto agregado');
+  db[find(c)||c]={n,p};save();['#ac','#an','#ap'].forEach(s=>$(s).value='');renderList();renderChips();toast('Producto agregado');
 };
 
 // CSV
