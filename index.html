@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consulta de precios</title>
+<style>
+:root{--bg:#eef1f5;--card:#fff;--ink:#14213d;--mut:#667085;--line:#d9dee7;--tag:#ffd23f;--act:#1d4ed8;--ok:#16a34a;--new:#d97706;box-sizing:border-box}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1626;--card:#16213a;--ink:#eef2fa;--mut:#9aa7c0;--line:#2a3a5c;--act:#6d9bff}}
+*{box-sizing:inherit}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.25rem;margin:4px 0 12px;font-weight:800}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1;padding:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
+.tabs button[aria-pressed=true]{border-color:var(--act);color:var(--act)}
+.row{display:flex;gap:8px;align-items:stretch}
+input{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px;width:100%;min-width:0}
+input:focus,button:focus-visible{outline:3px solid var(--act);outline-offset:1px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 16px;background:var(--act);color:#fff;cursor:pointer;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.hint{color:var(--mut);font-size:.88rem;margin:8px 2px 14px}
+#camBox{position:relative;margin-bottom:14px;border-radius:12px;overflow:hidden;background:#000}
+#vid{display:block;width:100%;max-height:38vh;object-fit:cover}
+#camBox::after{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ff3b30;box-shadow:0 0 8px #ff3b30}
+.res{background:var(--card);border:2px solid var(--line);border-left:10px solid var(--line);border-radius:14px;padding:18px;min-height:190px}
+.res.ok{border-left-color:var(--ok)}
+.res.new{border-left-color:var(--new)}
+.res .n{font-size:1.35rem;font-weight:700;margin-bottom:12px}
+.res .c{color:var(--mut);font-size:.85rem;margin-top:12px;font-variant-numeric:tabular-nums}
+.res .empty{color:var(--mut)}
+.tag{display:inline-block;position:relative;background:var(--tag);color:#14213d;border-radius:12px;padding:.18em .5em .18em .8em;font-weight:900;font-size:clamp(3rem,16vw,6rem);line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.tag::before{content:"";position:absolute;left:.18em;top:50%;width:.16em;height:.16em;margin-top:-.08em;border-radius:50%;background:rgba(20,33,61,.35)}
+.res input{margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.chip{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:.88rem;cursor:pointer}
+.it{display:flex;gap:8px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.it>div{flex:1;min-width:0}
+.it b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it small{color:var(--mut);font-variant-numeric:tabular-nums}
+.it .pr{width:110px;text-align:right;font-weight:700;padding:8px}
+.x{border:0;background:none;color:var(--mut);font-size:1.1rem;cursor:pointer;padding:6px 8px}
+.add{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.add .btn{grid-column:1/-1}
+.tools{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.mut{color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:90vw}
+</style>
+</head>
+<body>
+<main>
+<h1>Consulta de precios</h1>
+<div class="tabs">
+  <button id="t1" aria-pressed="true">Escanear</button>
+  <button id="t2" aria-pressed="false">Productos</button>
+</div>
+
+<section id="v1">
+  <div class="row">
+    <input id="code" placeholder="Escanea con el lector o escribe el código" autocomplete="off" inputmode="numeric">
+    <button class="btn" id="camBtn">Usar cámara</button>
+  </div>
+  <p class="hint">Un lector USB o Bluetooth escribe el código solo: apunta, dispara y el precio aparece.</p>
+  <div id="camBox" hidden><video id="vid" playsinline muted></video></div>
+  <div class="res" id="res"><p class="empty">Aquí aparecerá el precio.</p></div>
+  <div class="chips" id="chips"></div>
+</section>
+
+<section id="v2" hidden>
+  <input id="q" placeholder="Buscar por nombre o código">
+  <div class="add">
+    <input id="ac" placeholder="Código (puede ser inventado, ej. HELADO1)">
+    <input id="an" placeholder="Nombre">
+    <input id="ap" type="number" inputmode="numeric" placeholder="Precio en pesos">
+    <button class="btn" id="ab">Agregar producto</button>
+  </div>
+  <div class="tools">
+    <button class="btn ghost" id="ex">Descargar CSV</button>
+    <button class="btn ghost" id="im">Cargar CSV</button>
+    <input type="file" id="fi" accept=".csv,text/csv" hidden>
+  </div>
+  <div id="list"></div>
+  <p class="hint">Los datos se guardan en este dispositivo. Descarga el CSV para respaldarlos o pasarlos a otro equipo.</p>
+</section>
+</main>
+<div id="toast" hidden></div>
+
+<script>
+const K='precios_v1',$=s=>document.querySelector(s);
+const fmt=n=>new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(n);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const desk=matchMedia('(pointer:fine)').matches;
+let db=null,pending=null,stream=null,timer=null,zx=null,last='',lastT=0,ac=null;
+
+// Datos de ejemplo (códigos inventados; escanea productos reales para registrarlos)
+const seed=[['7700000000011','Gaseosa cola 400 ml',2500],['7700000000028','Gaseosa cola 1,5 L',5500],['7700000000035','Gaseosa cola 2,5 L',8000],['7700000000042','Agua 600 ml',2000],['7700000000059','Jugo de naranja 330 ml',3000],['7700000000066','Helado de paleta',3500],['7700000000073','Cajetilla de cigarrillos',12000]];
+try{db=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!db){db={};seed.forEach(([c,n,p])=>db[c]={n,p});save()}
+function save(){try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
+
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
+function beep(ok){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=ok?880:260;g.gain.value=.08;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.12)}catch(e){}}
+function focusCode(){if(desk&&!pending)$('#code').focus()}
+
+function show(code){
+  code=String(code).trim();if(!code)return;
+  const p=db[code],r=$('#res');
+  if(p){
+    pending=null;beep(1);
+    r.className='res ok';
+    r.innerHTML=`<div class="n">${esc(p.n)}</div><div class="tag">${fmt(p.p)}</div><div class="c">${esc(code)}</div>`;
+    focusCode();
+  }else{
+    pending=code;beep(0);
+    r.className='res new';
+    r.innerHTML=`<div class="n">Producto nuevo</div><input id="nn" placeholder="Nombre (ej. Gaseosa 400 ml)"><input id="np" type="number" inputmode="numeric" placeholder="Precio en pesos"><div class="row"><button class="btn" id="sv">Guardar precio</button><button class="btn ghost" id="cn">Cancelar</button></div><div class="c">${esc(code)}</div>`;
+    $('#sv').onclick=()=>{const n=$('#nn').value.trim(),pr=Number($('#np').value);if(!n||!(pr>0)){toast('Escribe el nombre y un precio mayor a 0');return}db[code]={n,p:pr};save();pending=null;show(code);renderChips();renderList()};
+    $('#cn').onclick=()=>{pending=null;r.className='res';r.innerHTML='<p class="empty">Aquí aparecerá el precio.</p>';focusCode()};
+    $('#nn').focus();
+  }
+}
+
+// Lector USB/Bluetooth: escribe el código como un teclado y termina con Enter
+$('#code').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=e.target.value;e.target.value='';show(v)}});
+document.addEventListener('keydown',e=>{
+  if(!$('#v2').hidden||!desk||e.ctrlKey||e.metaKey||e.altKey||e.key.length!==1)return;
+  if(!/INPUT|TEXTAREA/.test(document.activeElement.tagName))$('#code').focus();
+});
+
+// Cámara
+function onCode(c){if(pending)return;const t=Date.now();if(c===last&&t-lastT<2500)return;last=c;lastT=t;show(c)}
+function loadZX(){return new Promise((ok,no)=>{if(window.ZXingBrowser)return ok();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function startCam(){
+  try{
+    ac=ac||new AudioContext();
+    $('#camBox').hidden=false;
+    const v=$('#vid');
+    if('BarcodeDetector' in window){
+      const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']});
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+      v.srcObject=stream;await v.play();
+      timer=setInterval(async()=>{try{const r=await det.detect(v);if(r.length)onCode(r[0].rawValue)}catch(e){}},250);
+    }else{
+      await loadZX();
+      zx=await new ZXingBrowser.BrowserMultiFormatReader().decodeFromVideoDevice(undefined,v,r=>{if(r)onCode(r.getText())});
+    }
+    $('#camBtn').textContent='Detener cámara';
+  }catch(e){stopCam();toast('No se pudo abrir la cámara. Revisa el permiso y que la página use https.')}
+}
+function stopCam(){
+  clearInterval(timer);timer=null;
+  if(zx){try{zx.stop()}catch(e){}zx=null}
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  $('#vid').srcObject=null;$('#camBox').hidden=true;$('#camBtn').textContent='Usar cámara';
+}
+$('#camBtn').onclick=()=>($('#camBox').hidden?startCam():stopCam());
+
+// Ejemplos para simular un escaneo
+function renderChips(){
+  const e=Object.entries(db).slice(0,6);
+  $('#chips').innerHTML=e.length?e.map(([c,p])=>`<button class="chip" data-c="${esc(c)}">${esc(p.n)}</button>`).join(''):'';
+}
+$('#chips').onclick=e=>{const c=e.target.dataset.c;if(c)show(c)};
+
+// Lista de productos
+function renderList(){
+  const q=$('#q').value.toLowerCase().trim();
+  const rows=Object.entries(db).filter(([c,p])=>!q||p.n.toLowerCase().includes(q)||c.toLowerCase().includes(q)).sort((a,b)=>a[1].n.localeCompare(b[1].n,'es'));
+  $('#list').innerHTML=rows.map(([c,p])=>`<div class="it"><div><b>${esc(p.n)}</b><small>${esc(c)}</small></div><input class="pr" type="number" inputmode="numeric" value="${p.p}" data-c="${esc(c)}" aria-label="Precio de ${esc(p.n)}"><button class="x" data-d="${esc(c)}" aria-label="Eliminar ${esc(p.n)}">✕</button></div>`).join('')||'<p class="mut">No hay productos que coincidan.</p>';
+}
+$('#q').oninput=renderList;
+$('#list').onchange=e=>{const c=e.target.dataset.c;if(c&&db[c]){const v=Number(e.target.value);if(v>0){db[c].p=v;save();toast('Precio actualizado')}else{e.target.value=db[c].p;toast('Escribe un precio mayor a 0')}}};
+$('#list').onclick=e=>{const c=e.target.dataset.d;if(c&&confirm('¿Eliminar "'+db[c].n+'"?')){delete db[c];save();renderList();renderChips()}};
+$('#ab').onclick=()=>{
+  const c=$('#ac').value.trim(),n=$('#an').value.trim(),p=Number($('#ap').value);
+  if(!c||!n||!(p>0)){toast('Completa código, nombre y un precio mayor a 0');return}
+  db[c]={n,p};save();['#ac','#an','#ap'].forEach(s=>$(s).value='');renderList();renderChips();toast('Producto agregado');
+};
+
+// CSV
+$('#ex').onclick=()=>{
+  const csv='codigo;nombre;precio\n'+Object.entries(db).map(([c,p])=>`${c};${p.n.replace(/;/g,',')};${p.p}`).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='precios.csv';a.click();
+};
+$('#im').onclick=()=>$('#fi').click();
+$('#fi').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    let n=0;
+    r.result.replace(/^\ufeff/,'').split(/\r?\n/).slice(1).forEach(l=>{
+      const d=l.includes(';')?';':',',[c,nm,pr]=l.split(d);
+      if(c&&c.trim()&&nm&&nm.trim()&&Number(pr)>0){db[c.trim()]={n:nm.trim(),p:Number(pr)};n++}
+    });
+    save();renderList();renderChips();toast(n+' productos cargados');e.target.value='';
+  };
+  r.readAsText(f);
+};
+
+// Pestañas
+function tab(i){
+  $('#v1').hidden=i!==1;$('#v2').hidden=i!==2;
+  $('#t1').setAttribute('aria-pressed',i===1);$('#t2').setAttribute('aria-pressed',i===2);
+  if(i===2){stopCam();renderList()}else focusCode();
+}
+$('#t1').onclick=()=>tab(1);$('#t2').onclick=()=>tab(2);
+
+renderChips();focusCode();
+</script>
+</body>
+</html>
