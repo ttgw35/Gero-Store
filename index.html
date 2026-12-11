@@ -74,14 +74,13 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
 <div class="tabs">
   <button id="t1" aria-pressed="true">Escanear</button>
   <button id="t2" aria-pressed="false">Productos</button>
+  <button id="t3" aria-pressed="false">Sin código</button>
 </div>
 
 <section id="v1">
-  <div class="row">
-    <input id="code" placeholder="Escanea con el lector o escribe el código" autocomplete="off" inputmode="numeric">
-    <button class="btn" id="camBtn">Usar cámara</button>
-  </div>
-  <p class="hint">Un lector USB o Bluetooth escribe el código solo: apunta, dispara y el precio aparece. En el PC, Enter con el campo vacío suma el producto a la cuenta.</p>
+  <button class="btn" id="camBtn" style="width:100%">Usar cámara</button>
+  <details class="alt"><summary>Escribir código a mano</summary><input id="code" placeholder="Código del producto y Enter" autocomplete="off" inputmode="numeric"></details>
+  <p class="hint">Con un lector USB o Bluetooth solo apunta y dispara. En el PC, Enter suma el producto a la cuenta.</p>
   <div id="camBox" hidden><video id="vid" playsinline muted></video></div>
   <div class="res" id="res"><p class="empty">Aquí aparecerá el precio.</p></div>
   <div class="cart" id="cart" hidden><h2><span>Cuenta del cliente · <span id="units"></span></span><button class="btn ghost" id="newSale" style="padding:6px 12px">Nueva venta</button></h2><div id="items"></div><div class="sum"><span>Total</span><strong id="total"></strong></div></div>
@@ -90,13 +89,7 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
 
 <section id="v2" hidden>
   <input id="q" placeholder="Buscar por nombre o código">
-  <details class="alt"><summary>Agregar producto sin código de barras</summary>
-  <div class="add">
-    <input id="ac" placeholder="Código (puede ser inventado, ej. HELADO1)">
-    <input id="an" placeholder="Nombre">
-    <div class="mny"><input id="ap" inputmode="numeric" placeholder="Precio en pesos"></div>
-    <button class="btn" id="ab">Agregar producto</button>
-  </div></details>
+  
   <div class="tools">
     <button class="btn ghost" id="ex">Descargar CSV</button>
     <button class="btn ghost" id="im">Cargar CSV</button>
@@ -104,6 +97,24 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
   </div>
   <div id="list"></div>
   <p class="hint">Los datos se guardan en este dispositivo. Descarga el CSV para respaldarlos o pasarlos a otro equipo.</p>
+</section>
+<section id="v3" hidden>
+  <input id="sq" placeholder="Buscar producto por nombre (ej. buñuelo)" autocomplete="off">
+  <div id="sres" style="margin-top:10px"></div>
+  <div class="cart" id="sel" hidden>
+    <div id="sn" style="font-weight:700;font-size:1.2rem"></div>
+    <div class="row" style="margin:10px 0"><button class="btn ghost" data-q="-1">−</button><input id="qty" inputmode="numeric" value="1" aria-label="Cantidad" style="text-align:center;font-weight:800;font-size:1.4rem"><button class="btn ghost" data-q="1">+</button><button class="btn ghost" data-q="5">+5</button><button class="btn ghost" data-q="10">+10</button></div>
+    <div class="hint" id="sx"></div>
+    <div class="tag" id="stot"></div>
+    <button class="btn plus" id="sadd">Agregar a la cuenta</button>
+  </div>
+  <div class="cart" id="ncart" hidden><h2><span>Cuenta por nombre</span><button class="btn ghost" id="nnew" style="padding:6px 12px">Nueva venta</button></h2><div id="nitems"></div><div class="sum"><span>Total</span><strong id="ntot"></strong></div></div>
+  <details class="alt"><summary>Crear o actualizar un producto</summary>
+    <input id="xn" placeholder="Nombre (ej. Buñuelo)" style="margin-bottom:8px">
+    <div class="mny"><input id="xp" inputmode="numeric" placeholder="Precio en pesos"></div>
+    <button class="btn" id="xb" style="width:100%;margin-top:8px">Guardar producto</button>
+    <p class="hint">Si guardas un nombre que ya existe, se actualiza su precio.</p>
+  </details>
 </section>
 </main>
 <div id="toast" hidden></div>
@@ -149,9 +160,16 @@ function show(code){
 
 // Lector USB/Bluetooth: escribe el código como un teclado y termina con Enter
 $('#code').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=e.target.value.trim();e.target.value='';v?show(v):addCur()}});
+let buf='',bufT=0;
 document.addEventListener('keydown',e=>{
-  if(!$('#v2').hidden||!desk||e.ctrlKey||e.metaKey||e.altKey||e.key.length!==1)return;
-  if(!/INPUT|TEXTAREA/.test(document.activeElement.tagName))$('#code').focus();
+  if($('#v1').hidden||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  const t=Date.now(),tg=document.activeElement.tagName;
+  if(e.key==='Enter'){
+    if(buf.length>=3){e.preventDefault();show(buf)}
+    else if(!buf&&tg!=='BUTTON'&&tg!=='SUMMARY')addCur();
+    buf='';return;
+  }
+  if(e.key.length===1){if(t-bufT>300)buf='';buf+=e.key;bufT=t}
 });
 
 // Cámara
@@ -199,11 +217,6 @@ function renderList(){
 $('#q').oninput=renderList;
 $('#list').onchange=e=>{const c=e.target.dataset.c;if(c&&db[c]){const v=num(e.target.value);if(v>0){db[c].p=v;save();renderCart();toast('Precio actualizado')}else{e.target.value=dots(db[c].p);toast('Escribe un precio mayor a 0')}}};
 $('#list').onclick=e=>{const c=e.target.dataset.d;if(c&&confirm('¿Eliminar "'+db[c].n+'"?')){delete db[c];save();renderList();renderChips();renderCart()}};
-$('#ab').onclick=()=>{
-  const c=$('#ac').value.trim(),n=$('#an').value.trim(),p=num($('#ap').value);
-  if(!c||!n||!(p>0)){toast('Completa código, nombre y un precio mayor a 0');return}
-  db[find(c)||c]={n,p};save();['#ac','#an','#ap'].forEach(s=>$(s).value='');renderList();renderChips();toast('Producto agregado');
-};
 
 // CSV
 $('#ex').onclick=()=>{
@@ -227,11 +240,11 @@ $('#fi').onchange=e=>{
 
 // Pestañas
 function tab(i){
-  $('#v1').hidden=i!==1;$('#v2').hidden=i!==2;
-  $('#t1').setAttribute('aria-pressed',i===1);$('#t2').setAttribute('aria-pressed',i===2);
-  if(i===2){stopCam();renderList()}else focusCode();
+  [1,2,3].forEach(j=>{$('#v'+j).hidden=i!==j;$('#t'+j).setAttribute('aria-pressed',i===j)});
+  if(i!==1)stopCam();
+  if(i===2)renderList();else if(i===3)renderS();else focusCode();
 }
-$('#t1').onclick=()=>tab(1);$('#t2').onclick=()=>tab(2);
+$('#t1').onclick=()=>tab(1);$('#t2').onclick=()=>tab(2);$('#t3').onclick=()=>tab(3);
 
 // Cuenta del cliente
 const CK='cuenta_v1';
@@ -256,7 +269,48 @@ $('#items').addEventListener('click',e=>{const a=e.target.dataset.a,m=e.target.d
 $('#newSale').onclick=()=>{cart={};saveCart();renderCart();toast('Cuenta nueva')};
 document.addEventListener('input',e=>{if(e.target.matches('.mny input')){const d=e.target.value.replace(/\D/g,'');e.target.value=d?dots(+d):''}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam()});
-renderCart();renderChips();focusCode();
+// Productos sin código: búsqueda por nombre, cantidad y total
+const NK='nombres_v1',NC='cuenta_nombres_v1',sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let nm=null,nc={},sk=null;
+try{nm=JSON.parse(localStorage.getItem(NK))}catch(e){}
+try{nc=JSON.parse(localStorage.getItem(NC))||{}}catch(e){}
+if(!nm){nm={'buñuelo':{n:'Buñuelo',p:1500}};sv(NK,nm)}
+function renderS(){
+  const q=$('#sq').value.trim().toLowerCase();
+  const rows=Object.entries(nm).filter(([k])=>!q||k.includes(q)).sort((a,b)=>a[1].n.localeCompare(b[1].n,'es'));
+  $('#sres').innerHTML=rows.map(([k,p])=>`<div class="it" data-k="${esc(k)}" style="cursor:pointer"><div><b>${esc(p.n)}</b><small>${fmt(p.p)}</small></div><button class="x" data-d="${esc(k)}" aria-label="Eliminar ${esc(p.n)}">✕</button></div>`).join('')||'<p class="mut">Sin coincidencias. Créalo abajo.</p>';
+}
+function calc(){const p=nm[sk];if(!p)return;const q=Math.max(1,num($('#qty').value)||1);$('#sx').textContent=q+' × '+fmt(p.p);$('#stot').textContent=fmt(q*p.p)}
+function pick(k){sk=k;$('#sn').textContent=nm[k].n;$('#qty').value=1;$('#sel').hidden=false;calc();$('#qty').select()}
+function renderN(){
+  const rows=Object.entries(nc).filter(([k])=>nm[k]);let tot=0;
+  $('#nitems').innerHTML=rows.map(([k,q])=>{const p=nm[k],s=p.p*q;tot+=s;return `<div class="ci"><div class="cn"><b>${esc(p.n)}</b><small>${q} × ${fmt(p.p)}</small></div><div class="qty"><button data-m="${esc(k)}" aria-label="Quitar uno">−</button><button data-a="${esc(k)}" aria-label="Agregar uno">+</button><button data-r="${esc(k)}" aria-label="Quitar producto">✕</button></div><div class="ls">${fmt(s)}</div></div>`}).join('');
+  $('#ncart').hidden=!rows.length;$('#ntot').textContent=fmt(tot);
+}
+$('#sq').oninput=renderS;
+$('#qty').addEventListener('input',calc);
+$('#sres').addEventListener('click',e=>{
+  const d=e.target.dataset.d,it=e.target.closest('.it');
+  if(d){if(confirm('¿Eliminar "'+nm[d].n+'"?')){delete nm[d];sv(NK,nm);if(sk===d){sk=null;$('#sel').hidden=true}renderS();renderN()}}
+  else if(it)pick(it.dataset.k);
+});
+$('#sel').addEventListener('click',e=>{
+  const t=e.target,q=Math.max(1,num($('#qty').value)||1);
+  if(t.dataset.q){$('#qty').value=Math.max(1,q+Number(t.dataset.q));calc()}
+  else if(t.id==='sadd'&&nm[sk]){nc[sk]=(nc[sk]||0)+q;sv(NC,nc);$('#sel').hidden=true;sk=null;$('#sq').value='';renderS();renderN();beep(1)}
+});
+$('#nitems').addEventListener('click',e=>{
+  const t=e.target.dataset,k=t.a||t.m||t.r;if(!k)return;
+  if(t.a)nc[k]++;else if(t.m){if(--nc[k]<=0)delete nc[k]}else delete nc[k];
+  sv(NC,nc);renderN();
+});
+$('#nnew').onclick=()=>{nc={};sv(NC,nc);renderN();toast('Cuenta nueva')};
+$('#xb').onclick=()=>{
+  const n=$('#xn').value.trim(),p=num($('#xp').value);
+  if(!n||!(p>0)){toast('Escribe el nombre y un precio mayor a 0');return}
+  nm[n.toLowerCase()]={n,p};sv(NK,nm);$('#xn').value='';$('#xp').value='';renderS();renderN();toast('Producto guardado');
+};
+renderN();renderCart();renderChips();focusCode();
 </script>
 </body>
 </html>
