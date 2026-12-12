@@ -46,6 +46,9 @@ input:focus,button:focus-visible{outline:3px solid var(--act);outline-offset:1px
 .tools{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
 .mut{color:var(--mut)}
 details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 0}
+.ci{flex-wrap:wrap}
+.ci .cn{flex:1 1 100%}
+.ci .ls{margin-left:auto}
 .mny{position:relative}
 .mny::before{content:"$";position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mut);font-weight:700;pointer-events:none}
 .mny input{padding-left:28px}
@@ -83,7 +86,7 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
   <p class="hint">Con un lector USB o Bluetooth solo apunta y dispara. En el PC, Enter suma el producto a la cuenta.</p>
   <div id="camBox" hidden><video id="vid" playsinline muted></video></div>
   <div class="res" id="res"><p class="empty">Aquí aparecerá el precio.</p></div>
-  <div class="cart" id="cart" hidden><h2><span>Cuenta del cliente · <span id="units"></span></span><button class="btn ghost" id="newSale" style="padding:6px 12px">Nueva venta</button></h2><div id="items"></div><div class="sum"><span>Total</span><strong id="total"></strong></div></div>
+  <div id="a1"><div class="cart" id="cart" hidden><h2><span>Cuenta del cliente · <span id="units"></span></span><button class="btn ghost" id="newSale" style="padding:6px 12px">Nueva venta</button></h2><div id="items"></div><div class="sum"><span>Total</span><strong id="total"></strong></div></div></div>
   <div class="chips" id="chips"></div>
 </section>
 
@@ -108,7 +111,7 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
     <div class="tag" id="stot"></div>
     <button class="btn plus" id="sadd">Agregar a la cuenta</button>
   </div>
-  <div class="cart" id="ncart" hidden><h2><span>Cuenta por nombre</span><button class="btn ghost" id="nnew" style="padding:6px 12px">Nueva venta</button></h2><div id="nitems"></div><div class="sum"><span>Total</span><strong id="ntot"></strong></div></div>
+  <div id="a3"></div>
   <details class="alt"><summary>Crear o actualizar un producto</summary>
     <input id="xn" placeholder="Nombre (ej. Buñuelo)" style="margin-bottom:8px">
     <div class="mny"><input id="xp" inputmode="numeric" placeholder="Precio en pesos"></div>
@@ -241,6 +244,7 @@ $('#fi').onchange=e=>{
 // Pestañas
 function tab(i){
   [1,2,3].forEach(j=>{$('#v'+j).hidden=i!==j;$('#t'+j).setAttribute('aria-pressed',i===j)});
+  if(i===1)$('#a1').appendChild($('#cart'));if(i===3)$('#a3').appendChild($('#cart'));
   if(i!==1)stopCam();
   if(i===2)renderList();else if(i===3)renderS();else focusCode();
 }
@@ -250,13 +254,14 @@ $('#t1').onclick=()=>tab(1);$('#t2').onclick=()=>tab(2);$('#t3').onclick=()=>tab
 const CK='cuenta_v1';
 try{cart=JSON.parse(localStorage.getItem(CK))||{}}catch(e){cart={}}
 function saveCart(){try{localStorage.setItem(CK,JSON.stringify(cart))}catch(e){}}
+function line(p,q,k,pre){return `<div class="ci"><div class="cn"><b>${esc(p.n)}</b><small>${q} × ${fmt(p.p)}</small></div><div class="qty"><button data-${pre}m="${esc(k)}" aria-label="Quitar uno">−</button><button data-${pre}a="${esc(k)}" aria-label="Agregar uno">+</button><button data-${pre}r="${esc(k)}" aria-label="Quitar producto">✕</button></div><div class="ls">${fmt(p.p*q)}</div></div>`}
 function renderCart(){
-  const rows=Object.entries(cart).filter(([c])=>db[c]);
-  let total=0,units=0;
-  $('#items').innerHTML=rows.map(([c,q])=>{const p=db[c],s=p.p*q;total+=s;units+=q;return `<div class="ci"><div class="cn"><b>${esc(p.n)}</b><small>${fmt(p.p)} c/u</small></div><div class="qty"><button data-m="${esc(c)}" aria-label="Quitar uno">−</button><span>${q}</span><button data-a="${esc(c)}" aria-label="Agregar uno">+</button></div><div class="ls">${fmt(s)}</div></div>`}).join('');
-  $('#cart').hidden=!rows.length;
-  $('#units').textContent=units+(units===1?' producto':' productos');
-  $('#total').textContent=fmt(total);
+  const a=Object.entries(cart).filter(([k])=>db[k]),b=Object.entries(nc).filter(([k])=>nm[k]);
+  let tot=0,u=0;
+  $('#items').innerHTML=a.map(([k,q])=>{tot+=db[k].p*q;u+=q;return line(db[k],q,k,'')}).join('')+b.map(([k,q])=>{tot+=nm[k].p*q;u+=q;return line(nm[k],q,k,'n')}).join('');
+  $('#cart').hidden=!(a.length+b.length);
+  $('#units').textContent=u+(u===1?' producto':' productos');
+  $('#total').textContent=fmt(tot);
 }
 function addCur(){
   if(!cur||!db[cur])return;
@@ -265,8 +270,14 @@ function addCur(){
   focusCode();
 }
 $('#res').addEventListener('click',e=>{if(e.target.id==='plus')addCur()});
-$('#items').addEventListener('click',e=>{const a=e.target.dataset.a,m=e.target.dataset.m;if(a)cart[a]++;else if(m){if(--cart[m]<=0)delete cart[m]}else return;saveCart();renderCart()});
-$('#newSale').onclick=()=>{cart={};saveCart();renderCart();toast('Cuenta nueva')};
+$('#items').addEventListener('click',e=>{
+  const t=e.target.dataset;
+  if(t.a)cart[t.a]++;else if(t.m){if(--cart[t.m]<=0)delete cart[t.m]}else if(t.r)delete cart[t.r];
+  else if(t.na)nc[t.na]++;else if(t.nm){if(--nc[t.nm]<=0)delete nc[t.nm]}else if(t.nr)delete nc[t.nr];
+  else return;
+  saveCart();sv(NC,nc);renderCart();
+});
+$('#newSale').onclick=()=>{cart={};nc={};saveCart();sv(NC,nc);renderCart();toast('Cuenta nueva')};
 document.addEventListener('input',e=>{if(e.target.matches('.mny input')){const d=e.target.value.replace(/\D/g,'');e.target.value=d?dots(+d):''}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam()});
 // Productos sin código: búsqueda por nombre, cantidad y total
@@ -282,11 +293,7 @@ function renderS(){
 }
 function calc(){const p=nm[sk];if(!p)return;const q=Math.max(1,num($('#qty').value)||1);$('#sx').textContent=q+' × '+fmt(p.p);$('#stot').textContent=fmt(q*p.p)}
 function pick(k){sk=k;$('#sn').textContent=nm[k].n;$('#qty').value=1;$('#sel').hidden=false;calc();$('#qty').select()}
-function renderN(){
-  const rows=Object.entries(nc).filter(([k])=>nm[k]);let tot=0;
-  $('#nitems').innerHTML=rows.map(([k,q])=>{const p=nm[k],s=p.p*q;tot+=s;return `<div class="ci"><div class="cn"><b>${esc(p.n)}</b><small>${q} × ${fmt(p.p)}</small></div><div class="qty"><button data-m="${esc(k)}" aria-label="Quitar uno">−</button><button data-a="${esc(k)}" aria-label="Agregar uno">+</button><button data-r="${esc(k)}" aria-label="Quitar producto">✕</button></div><div class="ls">${fmt(s)}</div></div>`}).join('');
-  $('#ncart').hidden=!rows.length;$('#ntot').textContent=fmt(tot);
-}
+function renderN(){renderCart()}
 $('#sq').oninput=renderS;
 $('#qty').addEventListener('input',calc);
 $('#sres').addEventListener('click',e=>{
@@ -299,12 +306,6 @@ $('#sel').addEventListener('click',e=>{
   if(t.dataset.q){$('#qty').value=Math.max(1,q+Number(t.dataset.q));calc()}
   else if(t.id==='sadd'&&nm[sk]){nc[sk]=(nc[sk]||0)+q;sv(NC,nc);$('#sel').hidden=true;sk=null;$('#sq').value='';renderS();renderN();beep(1)}
 });
-$('#nitems').addEventListener('click',e=>{
-  const t=e.target.dataset,k=t.a||t.m||t.r;if(!k)return;
-  if(t.a)nc[k]++;else if(t.m){if(--nc[k]<=0)delete nc[k]}else delete nc[k];
-  sv(NC,nc);renderN();
-});
-$('#nnew').onclick=()=>{nc={};sv(NC,nc);renderN();toast('Cuenta nueva')};
 $('#xb').onclick=()=>{
   const n=$('#xn').value.trim(),p=num($('#xp').value);
   if(!n||!(p>0)){toast('Escribe el nombre y un precio mayor a 0');return}
