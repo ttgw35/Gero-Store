@@ -58,6 +58,17 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
 .chg strong{font-size:2.2rem;font-weight:900;font-variant-numeric:tabular-nums}
 .chg.ok strong{color:var(--ok)}
 .chg.low strong{color:#dc2626}
+main{padding-bottom:110px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;background:var(--card);border-top:2px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 16px rgba(0,0,0,.18);cursor:pointer}
+#bar small{display:block;color:var(--mut);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+#bar strong{font-size:1.7rem;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1}
+#bar .r{text-align:right}
+#bar .ok{color:var(--ok)}
+#bar .low{color:#dc2626}
+.ud{margin-left:10px;background:none;border:0;color:inherit;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
+.qty button[data-r],.qty button[data-nr]{color:#dc2626;border-color:#dc2626;margin-left:12px}
+.pay .chips{flex-wrap:nowrap}
+.pay .chip{flex:1 1 0;min-width:0;padding:9px 2px;text-align:center;font-weight:700;font-size:.85rem;white-space:nowrap}
 .mny{position:relative}
 .mny::before{content:"$";position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mut);font-weight:700;pointer-events:none}
 .mny input{padding-left:28px}
@@ -77,7 +88,7 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
 .ls{min-width:84px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .sum{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink);margin-top:6px;padding-top:10px}
 .sum strong{font-size:2.2rem;font-weight:900;font-variant-numeric:tabular-nums}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:90vw}
+#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:90vw}
 </style>
 </head>
 <body>
@@ -95,13 +106,13 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
   <p class="hint">Con un lector USB o Bluetooth solo apunta y dispara. En el PC, Enter suma el producto a la cuenta.</p>
   <div id="camBox" hidden><video id="vid" playsinline muted></video></div>
   <div class="res" id="res"><p class="empty">Aquí aparecerá el precio.</p></div>
-  <div id="a1"><div class="cart" id="cart" hidden><h2><span>Cuenta del cliente · <span id="units"></span></span><button class="btn ghost" id="newSale" style="padding:6px 12px">Nueva venta</button></h2><div id="items"></div><div class="sum"><span>Total</span><strong id="total"></strong></div>
+  <div id="a1"><div class="cart" id="cart" hidden><h2><span>Cuenta · <span id="units"></span></span><button class="btn ghost" id="newSale" style="padding:6px 12px">Nueva venta</button></h2><div id="items"></div><div class="sum"><span>Total</span><strong id="total"></strong></div>
   <div class="pay"><b>Paga con</b>
-    <div class="chips" id="bills"><button class="chip" data-b="10000">$ 10.000</button><button class="chip" data-b="20000">$ 20.000</button><button class="chip" data-b="50000">$ 50.000</button><button class="chip" data-b="100000">$ 100.000</button></div>
+    <div class="chips" id="bills"><button class="chip" data-b="10000">$10.000</button><button class="chip" data-b="20000">$20.000</button><button class="chip" data-b="50000">$50.000</button><button class="chip" data-b="100000">$100.000</button></div>
     <div class="mny"><input id="paid" inputmode="numeric" placeholder="Otro monto" aria-label="Monto con el que paga"></div>
     <div class="chg" id="chg"></div>
   </div></div></div>
-  <div class="chips" id="chips"></div>
+  
 </section>
 
 <section id="v2" hidden>
@@ -116,7 +127,7 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
   <p class="hint">Los datos se guardan en este dispositivo. Descarga el CSV para respaldarlos o pasarlos a otro equipo.</p>
 </section>
 <section id="v3" hidden>
-  <input id="sq" placeholder="Buscar producto por nombre (ej. buñuelo)" autocomplete="off">
+  <div class="row"><input id="sq" placeholder="Buscar producto por nombre (ej. buñuelo)" autocomplete="off"><button class="btn ghost" id="edN">Editar</button></div>
   <div id="sres" style="margin-top:10px"></div>
   <div class="cart" id="sel" hidden>
     <div id="sn" style="font-weight:700;font-size:1.2rem"></div>
@@ -134,6 +145,7 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
   </details>
 </section>
 </main>
+<div id="bar" hidden><div><small>Total</small><strong id="btot"></strong></div><div class="r" id="bchg"></div></div>
 <div id="toast" hidden></div>
 
 <script>
@@ -141,6 +153,7 @@ const K='precios_v1',$=s=>document.querySelector(s);
 const dots=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 const fmt=n=>'$\u00a0'+dots(n);
 const num=s=>Number(String(s).replace(/\D/g,''));
+const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const desk=matchMedia('(pointer:fine)').matches;
 let cur=null,idleT=null,cart={},db=null,pending=null,stream=null,timer=null,zx=null,last='',lastT=0,ac=null;
@@ -152,6 +165,7 @@ if(!db){db={};seed.forEach(([c,n,p])=>db[c]={n,p});save()}
 function save(){try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
 
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
+function undoToast(t,fn){const e=$('#toast');e.textContent=t;const b=document.createElement('button');b.className='ud';b.textContent='Deshacer';b.onclick=()=>{fn();e.hidden=true};e.append(b);e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,5000)}
 function beep(ok){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=ok?880:260;g.gain.value=.08;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.12)}catch(e){}}
 function focusCode(){if(desk&&!pending)$('#code').focus()}
 
@@ -219,17 +233,13 @@ function stopCam(){
 $('#camBtn').onclick=()=>($('#camBox').hidden?startCam():stopCam());
 
 // Ejemplos para simular un escaneo
-function renderChips(){
-  const e=Object.entries(db).slice(0,6);
-  $('#chips').innerHTML=e.length?e.map(([c,p])=>`<button class="chip" data-c="${esc(c)}">${esc(p.n)}</button>`).join(''):'';
-}
-$('#chips').onclick=e=>{const c=e.target.dataset.c;if(c)show(c)};
+function renderChips(){}
 
 // Lista de productos
 function renderList(){
-  const q=$('#q').value.toLowerCase().trim();
-  const rows=Object.entries(db).filter(([c,p])=>!q||p.n.toLowerCase().includes(q)||c.toLowerCase().includes(q)).sort((a,b)=>a[1].n.localeCompare(b[1].n,'es'));
-  $('#list').innerHTML=rows.map(([c,p])=>`<div class="it"><div><b>${esc(p.n)}</b><small>${esc(c)}</small></div><div class="mny"><input class="pr" inputmode="numeric" value="${dots(p.p)}" data-c="${esc(c)}" aria-label="Precio de ${esc(p.n)}"></div><button class="x" data-d="${esc(c)}" aria-label="Eliminar ${esc(p.n)}">✕</button></div>`).join('')||'<p class="mut">No hay productos que coincidan.</p>';
+  const q=fold($('#q').value.trim());
+  const rows=Object.entries(db).filter(([c,p])=>!q||fold(p.n).includes(q)||fold(c).includes(q)).sort((a,b)=>a[1].n.localeCompare(b[1].n,'es'));
+  $('#list').innerHTML=rows.slice(0,50).map(([c,p])=>`<div class="it"><div><b>${esc(p.n)}</b><small>${esc(c)}</small></div><div class="mny"><input class="pr" inputmode="numeric" value="${dots(p.p)}" data-c="${esc(c)}" aria-label="Precio de ${esc(p.n)}"></div><button class="x" data-d="${esc(c)}" aria-label="Eliminar ${esc(p.n)}">✕</button></div>`).join('')+(rows.length>50?'<p class="mut">Mostrando 50 de '+rows.length+'. Escribe para filtrar.</p>':'')||'<p class="mut">No hay productos que coincidan.</p>';
 }
 $('#q').oninput=renderList;
 $('#list').onchange=e=>{const c=e.target.dataset.c;if(c&&db[c]){const v=num(e.target.value);if(v>0){db[c].p=v;save();renderCart();toast('Precio actualizado')}else{e.target.value=dots(db[c].p);toast('Escribe un precio mayor a 0')}}};
@@ -261,6 +271,7 @@ function tab(i){
   if(i===1)$('#a1').appendChild($('#cart'));if(i===3)$('#a3').appendChild($('#cart'));
   if(i!==1)stopCam();
   if(i===2)renderList();else if(i===3)renderS();else focusCode();
+  renderBar();
 }
 $('#t1').onclick=()=>tab(1);$('#t2').onclick=()=>tab(2);$('#t3').onclick=()=>tab(3);
 
@@ -288,25 +299,28 @@ function addCur(){
 }
 $('#res').addEventListener('click',e=>{if(e.target.id==='plus')addCur()});
 $('#items').addEventListener('click',e=>{
-  const t=e.target.dataset;
-  if(t.a)cart[t.a]++;else if(t.m){if(--cart[t.m]<=0)delete cart[t.m]}else if(t.r)delete cart[t.r];
-  else if(t.na)nc[t.na]++;else if(t.nm){if(--nc[t.nm]<=0)delete nc[t.nm]}else if(t.nr)delete nc[t.nr];
+  const t=e.target.dataset;let back=null;
+  if(t.a)cart[t.a]++;else if(t.m){if(--cart[t.m]<=0)delete cart[t.m]}
+  else if(t.r){const k=t.r,q=cart[k];delete cart[k];back=()=>{cart[k]=q}}
+  else if(t.na)nc[t.na]++;else if(t.nm){if(--nc[t.nm]<=0)delete nc[t.nm]}
+  else if(t.nr){const k=t.nr,q=nc[k];delete nc[k];back=()=>{nc[k]=q}}
   else return;
   saveCart();sv(NC,nc);renderCart();
+  if(back)undoToast('Producto quitado',()=>{back();saveCart();sv(NC,nc);renderCart()});
 });
 $('#newSale').onclick=()=>{cart={};nc={};paid=0;sv(PK,0);$('#paid').value='';saveCart();sv(NC,nc);renderCart();toast('Cuenta nueva')};
 document.addEventListener('input',e=>{if(e.target.matches('.mny input')){const d=e.target.value.replace(/\D/g,'');e.target.value=d?dots(+d):''}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam()});
 // Productos sin código: búsqueda por nombre, cantidad y total
 const NK='nombres_v1',NC='cuenta_nombres_v1',sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let nm=null,nc={},sk=null;
+let nm=null,nc={},sk=null,editN=false;
 try{nm=JSON.parse(localStorage.getItem(NK))}catch(e){}
 try{nc=JSON.parse(localStorage.getItem(NC))||{}}catch(e){}
 if(!nm){nm={'buñuelo':{n:'Buñuelo',p:1500}};sv(NK,nm)}
 function renderS(){
-  const q=$('#sq').value.trim().toLowerCase();
-  const rows=Object.entries(nm).filter(([k])=>!q||k.includes(q)).sort((a,b)=>a[1].n.localeCompare(b[1].n,'es'));
-  $('#sres').innerHTML=rows.map(([k,p])=>`<div class="it" data-k="${esc(k)}" style="cursor:pointer"><div><b>${esc(p.n)}</b><small>${fmt(p.p)}</small></div><button class="x" data-d="${esc(k)}" aria-label="Eliminar ${esc(p.n)}">✕</button></div>`).join('')||'<p class="mut">Sin coincidencias. Créalo abajo.</p>';
+  const q=fold($('#sq').value.trim());
+  const rows=Object.entries(nm).filter(([k,p])=>!q||fold(p.n).includes(q)).sort((a,b)=>a[1].n.localeCompare(b[1].n,'es'));
+  $('#sres').innerHTML=rows.slice(0,50).map(([k,p])=>`<div class="it" data-k="${esc(k)}" style="cursor:pointer"><div><b>${esc(p.n)}</b><small>${fmt(p.p)}</small></div>${editN?`<button class="x" data-d="${esc(k)}" aria-label="Eliminar ${esc(p.n)}">✕</button>`:''}</div>`).join('')+(rows.length>50?'<p class="mut">Mostrando 50 de '+rows.length+'. Escribe para filtrar.</p>':'')||'<p class="mut">Sin coincidencias. Créalo abajo.</p>';
 }
 function calc(){const p=nm[sk];if(!p)return;const q=Math.max(1,num($('#qty').value)||1);$('#sx').textContent=q+' × '+fmt(p.p);$('#stot').textContent=fmt(q*p.p)}
 function pick(k){sk=k;$('#sn').textContent=nm[k].n;$('#qty').value=1;$('#sel').hidden=false;calc();$('#qty').select()}
@@ -332,16 +346,25 @@ $('#xb').onclick=()=>{
 const PK='pago_v1';
 let paid=0,curTotal=0;
 try{paid=Number(JSON.parse(localStorage.getItem(PK)))||0}catch(e){}
+function renderBar(){
+  const on=!$('#cart').hidden&&$('#v2').hidden;
+  $('#bar').hidden=!on;if(!on)return;
+  $('#btot').textContent=fmt(curTotal);
+  $('#bchg').innerHTML=!paid?'':paid>=curTotal?'<small>Vueltas</small><strong class="ok">'+fmt(paid-curTotal)+'</strong>':'<small>Faltan</small><strong class="low">'+fmt(curTotal-paid)+'</strong>';
+}
 function renderChange(){
   const c=$('#chg');
   if(!paid){c.className='chg';c.innerHTML=''}
   else if(paid>=curTotal){c.className='chg ok';c.innerHTML='<span>Vueltas</span><strong>'+fmt(paid-curTotal)+'</strong>'}
   else{c.className='chg low';c.innerHTML='<span>Faltan</span><strong>'+fmt(curTotal-paid)+'</strong>'}
   document.querySelectorAll('#bills .chip').forEach(b=>b.classList.toggle('on',Number(b.dataset.b)===paid));
+  renderBar();
 }
 $('#bills').addEventListener('click',e=>{const b=e.target.dataset.b;if(!b)return;paid=Number(b);sv(PK,paid);$('#paid').value=dots(paid);renderChange()});
 $('#paid').addEventListener('input',()=>{paid=num($('#paid').value);sv(PK,paid);renderChange()});
 $('#paid').value=paid?dots(paid):'';
+$('#bar').onclick=()=>$('#cart').scrollIntoView({behavior:'smooth',block:'center'});
+$('#edN').onclick=()=>{editN=!editN;$('#edN').textContent=editN?'Listo':'Editar';renderS()};
 renderN();renderCart();renderChips();focusCode();
 </script>
 </body>
