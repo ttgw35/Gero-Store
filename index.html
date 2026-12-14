@@ -49,6 +49,15 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
 .ci{flex-wrap:wrap}
 .ci .cn{flex:1 1 100%}
 .ci .ls{margin-left:auto}
+.pay{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.pay .chips{margin:8px 0}
+.pay .mny{margin-top:8px}
+.chip.on{background:var(--act);border-color:var(--act);color:#fff}
+.chg{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;font-weight:700}
+.chg:empty{display:none}
+.chg strong{font-size:2.2rem;font-weight:900;font-variant-numeric:tabular-nums}
+.chg.ok strong{color:var(--ok)}
+.chg.low strong{color:#dc2626}
 .mny{position:relative}
 .mny::before{content:"$";position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mut);font-weight:700;pointer-events:none}
 .mny input{padding-left:28px}
@@ -86,7 +95,12 @@ details.alt summary{cursor:pointer;font-weight:700;color:var(--act);padding:8px 
   <p class="hint">Con un lector USB o Bluetooth solo apunta y dispara. En el PC, Enter suma el producto a la cuenta.</p>
   <div id="camBox" hidden><video id="vid" playsinline muted></video></div>
   <div class="res" id="res"><p class="empty">Aquí aparecerá el precio.</p></div>
-  <div id="a1"><div class="cart" id="cart" hidden><h2><span>Cuenta del cliente · <span id="units"></span></span><button class="btn ghost" id="newSale" style="padding:6px 12px">Nueva venta</button></h2><div id="items"></div><div class="sum"><span>Total</span><strong id="total"></strong></div></div></div>
+  <div id="a1"><div class="cart" id="cart" hidden><h2><span>Cuenta del cliente · <span id="units"></span></span><button class="btn ghost" id="newSale" style="padding:6px 12px">Nueva venta</button></h2><div id="items"></div><div class="sum"><span>Total</span><strong id="total"></strong></div>
+  <div class="pay"><b>Paga con</b>
+    <div class="chips" id="bills"><button class="chip" data-b="10000">$ 10.000</button><button class="chip" data-b="20000">$ 20.000</button><button class="chip" data-b="50000">$ 50.000</button><button class="chip" data-b="100000">$ 100.000</button></div>
+    <div class="mny"><input id="paid" inputmode="numeric" placeholder="Otro monto" aria-label="Monto con el que paga"></div>
+    <div class="chg" id="chg"></div>
+  </div></div></div>
   <div class="chips" id="chips"></div>
 </section>
 
@@ -262,6 +276,9 @@ function renderCart(){
   $('#cart').hidden=!(a.length+b.length);
   $('#units').textContent=u+(u===1?' producto':' productos');
   $('#total').textContent=fmt(tot);
+  curTotal=tot;
+  if(!(a.length+b.length)&&paid){paid=0;sv(PK,0);$('#paid').value=''}
+  renderChange();
 }
 function addCur(){
   if(!cur||!db[cur])return;
@@ -277,7 +294,7 @@ $('#items').addEventListener('click',e=>{
   else return;
   saveCart();sv(NC,nc);renderCart();
 });
-$('#newSale').onclick=()=>{cart={};nc={};saveCart();sv(NC,nc);renderCart();toast('Cuenta nueva')};
+$('#newSale').onclick=()=>{cart={};nc={};paid=0;sv(PK,0);$('#paid').value='';saveCart();sv(NC,nc);renderCart();toast('Cuenta nueva')};
 document.addEventListener('input',e=>{if(e.target.matches('.mny input')){const d=e.target.value.replace(/\D/g,'');e.target.value=d?dots(+d):''}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam()});
 // Productos sin código: búsqueda por nombre, cantidad y total
@@ -311,6 +328,20 @@ $('#xb').onclick=()=>{
   if(!n||!(p>0)){toast('Escribe el nombre y un precio mayor a 0');return}
   nm[n.toLowerCase()]={n,p};sv(NK,nm);$('#xn').value='';$('#xp').value='';renderS();renderN();toast('Producto guardado');
 };
+// Vueltas: billete con el que paga (se calcula sobre la cuenta unificada)
+const PK='pago_v1';
+let paid=0,curTotal=0;
+try{paid=Number(JSON.parse(localStorage.getItem(PK)))||0}catch(e){}
+function renderChange(){
+  const c=$('#chg');
+  if(!paid){c.className='chg';c.innerHTML=''}
+  else if(paid>=curTotal){c.className='chg ok';c.innerHTML='<span>Vueltas</span><strong>'+fmt(paid-curTotal)+'</strong>'}
+  else{c.className='chg low';c.innerHTML='<span>Faltan</span><strong>'+fmt(curTotal-paid)+'</strong>'}
+  document.querySelectorAll('#bills .chip').forEach(b=>b.classList.toggle('on',Number(b.dataset.b)===paid));
+}
+$('#bills').addEventListener('click',e=>{const b=e.target.dataset.b;if(!b)return;paid=Number(b);sv(PK,paid);$('#paid').value=dots(paid);renderChange()});
+$('#paid').addEventListener('input',()=>{paid=num($('#paid').value);sv(PK,paid);renderChange()});
+$('#paid').value=paid?dots(paid):'';
 renderN();renderCart();renderChips();focusCode();
 </script>
 </body>
